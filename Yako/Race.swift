@@ -100,15 +100,19 @@ struct Race: View {
                 .font(.title2.bold()).foregroundColor(gold)
             Text("第 \(game.round) 回合　·　玩家 \(game.turn + 1)")
             if !game.won {
+                #if os(iOS)
+                SoundControls()
+                #endif
                 Button("繼續遊戲") { menu = false }.font(.headline)
             }
             Button {
+                GameAudio.shared.reset()
                 game = Journey(count: players.count)
                 message = ""
                 menu = false
                 die = 1
             } label: { ActionLabel(title: game.won ? "再玩一次" : "重新開始") }
-            Button("回到選角") { exit() }.font(.headline)
+            Button("回到選角") { GameAudio.shared.reset(); exit() }.font(.headline)
         }.padding(20).background(navy).cornerRadius(22)
             .overlay(RoundedRectangle(cornerRadius: 22).stroke(gold, lineWidth: 1))
     }
@@ -118,6 +122,7 @@ struct Race: View {
     }
 
     @MainActor private func hop(_ direction: Int) async {
+        GameAudio.shared.play(.hop)
         withAnimation(.easeInOut(duration: 0.34)) { game.step(direction) }
         withAnimation(.easeOut(duration: 0.17)) { raised = true }
         await pause(170)
@@ -126,6 +131,7 @@ struct Race: View {
     }
 
     @MainActor private func roll() async {
+        GameAudio.shared.play(.dice)
         message = "擲骰中…"
         for _ in 0..<6 {
             die = Int.random(in: 1...6)
@@ -139,12 +145,15 @@ struct Race: View {
         }
         let effect = Journey.event(game.current)
         if effect != 0 {
+            GameAudio.shared.play(effect > 0 ? .bell : .flame)
             message = effect > 0 ? "提燈照路　+2" : "鬼火迷途　−2"
             await pause(620)
             for _ in 0..<abs(effect) { await hop(effect > 0 ? 1 : -1) }
         }
         await pause(380)
-        if !game.won {
+        if game.won {
+            GameAudio.shared.play(.victory)
+        } else {
             if players.count > 1 {
                 message = "交換玩家"
                 changing = true

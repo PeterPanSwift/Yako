@@ -16,6 +16,12 @@ let vermilion = Color(red: 0.77, green: 0.18, blue: 0.11)
 struct Root: View {
     @State private var players: [Int] = []
     @State private var help = false
+    #if os(iOS)
+    @State private var sound = false
+    @Environment(\.scenePhase) private var phase
+    #else
+    private let sound = false
+    #endif
 
     var body: some View {
         ZStack {
@@ -36,6 +42,18 @@ struct Root: View {
                     } else {
                         Race(players: players) { players = [] }
                     }
+                    #if os(iOS)
+                    if sound {
+                        Color.black.opacity(0.65).ignoresSafeArea()
+                        VStack(spacing: 20) {
+                            Text("聲音設定").font(.title2.bold()).foregroundColor(gold)
+                            SoundControls()
+                            Button("完成") { sound = false }.font(.headline)
+                        }
+                        .padding(24).background(navy).cornerRadius(18)
+                        .overlay(RoundedRectangle(cornerRadius: 18).stroke(gold, lineWidth: 1))
+                    }
+                    #endif
                     if help {
                         Color.black.opacity(0.65).ignoresSafeArea()
                         VStack(spacing: 14) {
@@ -57,9 +75,18 @@ struct Root: View {
                     }
                 }.frame(width: w, height: h)
             }
-            if players.isEmpty && !help {
+            if players.isEmpty && !help && !sound {
                 VStack {
                     HStack {
+                        #if os(iOS)
+                        Button { sound = true } label: {
+                            Text("♫").font(.system(size: 20, weight: .bold))
+                                .foregroundColor(gold).frame(width: 32, height: 32)
+                                .background(navy.opacity(0.86)).clipShape(Circle())
+                                .overlay(Circle().stroke(gold.opacity(0.75), lineWidth: 1))
+                                .frame(width: 46, height: 46)
+                        }.accessibilityLabel("聲音設定")
+                        #endif
                         Spacer()
                         Button { help = true } label: {
                             Text("?").font(.system(size: 20, weight: .bold, design: .serif))
@@ -73,6 +100,10 @@ struct Root: View {
                 }.padding(.horizontal, 8)
             }
         }.foregroundColor(ivory).buttonStyle(.plain)
+        #if os(iOS)
+        .onAppear { GameAudio.shared.setActive(phase == .active) }
+        .onChange(of: phase) { GameAudio.shared.setActive($0 == .active) }
+        #endif
     }
 }
 
@@ -124,6 +155,7 @@ struct Lobby: View {
             HStack(spacing: 2) {
                 ForEach(1..<5, id: \.self) { n in
                     Button {
+                        GameAudio.shared.play(.hop)
                         count = n
                         chosen = []
                     } label: {
@@ -144,6 +176,7 @@ struct Lobby: View {
                                      y: CGFloat(i / 5) * 70 + 472)
             }
             Button {
+                GameAudio.shared.play(.bell)
                 let team = chosen + [pick]
                 if team.count == count {
                     start(team)
@@ -159,6 +192,7 @@ struct Lobby: View {
 
     func portrait(_ i: Int) -> some View {
         Button {
+            GameAudio.shared.play(.hop)
             if let slot = chosen.firstIndex(of: i) {
                 chosen = Array(chosen.prefix(slot))
             }
